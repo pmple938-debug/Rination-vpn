@@ -1,0 +1,58 @@
+
+name: Build Rination VPN
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Rination source
+        run: |
+          unzip -q RinationVPN-source.zip -d source
+          cp -a source/ByeByeDPI-v.1.8.3/. .
+
+      - name: Download ByeDPI
+        run: |
+          rm -rf app/src/main/cpp/byedpi
+          git clone --depth 1 https://github.com/hufrea/byedpi.git app/src/main/cpp/byedpi
+
+      - name: Download HEV tunnel
+        run: |
+          rm -rf app/src/main/jni/hev-socks5-tunnel
+          git clone --depth 1 https://github.com/heiher/hev-socks5-tunnel.git app/src/main/jni/hev-socks5-tunnel
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RinationVPN-APK
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
